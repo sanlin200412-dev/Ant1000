@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Intern Guide (All Devices)</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Pyidaungsu', sans-serif; background: #f4f4f4; margin: 0; padding: 15px; color: #333; }
+        header { text-align: center; padding: 20px 0; border-bottom: 2px solid #000; margin-bottom: 20px; background: #fff; border-radius: 10px; }
+        
+        .button-list { display: flex; flex-direction: column; gap: 12px; }
+        .nav-card {
+            background: white; border-radius: 12px; padding: 18px;
+            display: flex; align-items: center; gap: 20px;
+            cursor: pointer; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-left: 10px solid #333;
+        }
+        .nav-card:active { transform: scale(0.97); }
+        .nav-card i { font-size: 24px; width: 30px; text-align: center; color: #333; }
+        .nav-card p { margin: 0; font-weight: bold; font-size: 16px; }
+
+        .add-topic-btn {
+            position: fixed; bottom: 30px; right: 30px;
+            background: #000; color: #fff; width: 60px; height: 60px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            cursor: pointer; z-index: 500;
+        }
+
+        #detail-view { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 1000; padding: 20px; box-sizing: border-box; overflow-y: auto; }
+        .back-btn { background: #000; color: #fff; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; margin-bottom: 20px; font-weight: bold; }
+        
+        .admin-box { background: #f9f9f9; padding: 15px; border: 2px solid #eee; border-radius: 10px; margin-bottom: 30px; }
+        textarea { width: 100%; height: 100px; padding: 12px; margin-top: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        .save-btn { background: #000; color: #fff; border: none; padding: 15px; width: 100%; border-radius: 5px; margin-top: 15px; font-weight: bold; cursor: pointer; }
+
+        .step-item { background: #fff; border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .step-num { font-weight: bold; color: #000; border-bottom: 1px solid #eee; display: block; padding-bottom: 5px; margin-bottom: 10px; }
+        .step-text { font-size: 16px; line-height: 1.6; white-space: pre-wrap; display: block; }
+        .step-img { width: 100%; border-radius: 5px; margin-top: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        #loading-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(255,255,255,0.8); z-index: 2000; align-items: center; justify-content: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="loading-overlay">ခဏစောင့်ပါ...</div>
+
+<header>
+    <h2>INTERN GUIDE <small style="font-size: 10px; color: #2ecc71;">● SYNCED</small></h2>
+</header>
+
+<div class="button-list" id="menu"></div>
+
+<div class="add-topic-btn" onclick="addNewTopic()">+</div>
+
+<div id="detail-view">
+    <button class="back-btn" onclick="closeDetail()"><i class="fas fa-chevron-left"></i> BACK</button>
+    <h2 id="view-title" style="margin-bottom: 20px; border-bottom: 4px solid #000; padding-bottom: 10px;"></h2>
+
+    <div class="admin-box">
+        <label style="font-weight: bold;">📝 အဆင့်သစ် ထည့်သွင်းရန်:</label>
+        <textarea id="text-input" placeholder="လမ်းညွှန်စာသား ရိုက်ပါ..."></textarea>
+        <input type="file" id="file-input" accept="image/*" style="margin-top:15px; width:100%;">
+        <button class="save-btn" id="save-btn" onclick="uploadToSheet()">SAVE TO CLOUD</button>
+    </div>
+
+    <div id="display-area"></div>
+</div>
+
+<script>
+    const scriptURL = 'https://script.google.com/macros/s/AKfycby6CvZFznnqlcUje9b4K1v2J5Ohu6aOPlo0xtyxiKXLePScCTT5YaKnEsHMpFtFozPjbw/exec';
+    
+    let allData = [];
+    let topics = [];
+
+    // Google Sheet ထဲက data အကုန်လုံးကို ဆွဲယူမယ်
+    function init() {
+        showLoading(true);
+        fetch(scriptURL)
+        .then(res => res.json())
+        .then(data => {
+            allData = data;
+            // Category တွေကို စုစည်းပြီး ခလုတ်တွေလုပ်မယ် (Unique Categories Only)
+            const uniqueCategories = [...new Set(data.map(item => item.category))];
+            
+            // အခြေခံ ခေါင်းစဉ်များ (အမြဲရှိနေရမည့်ဟာများ)
+            const baseTopics = ["စာရင်းတွက်နည်း", "Replyဖြေနည်း", "အမ်းငွေ တွက်နည်း", "ယွမ်ကြိုဝယ်တွက်နည်း", "ငွေစာရင်းမှတ်နည်း", "အမ်းငွေအမ်းနည်း", "အာလီပေးငွေဝယ်နည်း", "လမ်းကြောင်းကြည့်နည်း", "EMZစာရင်းတွက်နည်း"];
+            
+            // အခြေခံခေါင်းစဉ်တွေနဲ့ Sheet ထဲက ခေါင်းစဉ်တွေကို ပေါင်းမယ်
+            topics = [...new Set([...baseTopics, ...uniqueCategories])];
+            
+            renderMenu();
+            showLoading(false);
+        });
+    }
+
+    function renderMenu() {
+        const menu = document.getElementById('menu');
+        menu.innerHTML = "";
+        topics.forEach((title) => {
+            if(!title) return;
+            const div = document.createElement('div');
+            div.className = `nav-card`;
+            div.innerHTML = `<i class="fas fa-book-open"></i><p>${title}</p >`;
+            div.onclick = () => openDetail(title);
+            menu.appendChild(div);
+        });
+    }
+
+    function addNewTopic() {
+        const newTitle = prompt("ခေါင်းစဉ်အသစ် အမည်ရိုက်ထည့်ပါ:");
+        if (newTitle) {
+            // ခေါင်းစဉ်အသစ်ကို ပေါ်အောင်အရင်လုပ်မယ်
+            if(!topics.includes(newTitle)) {
+                topics.push(newTitle);
+                renderMenu();
+                // စာသားအလွတ်လေးတစ်ခုနဲ့ Cloud ပေါ်လှမ်းပို့ပြီး ခေါင်းစဉ်ကို Sheet ထဲမှာ မှတ်ထားလိုက်မယ်
+                sendPostRequest(newTitle, "ခေါင်းစဉ်အသစ် ဖန်တီးလိုက်ပါပြီ။", "");
+            }
+        }
+    }
+
+    function openDetail(title) {
+        currentTopic = title;
+        document.getElementById('detail-view').style.display = 'block';
+        document.getElementById('view-title').innerText = title;
+        renderSteps();
+    }
+
+    function uploadToSheet() {
+        const text = document.getElementById('text-input').value;
+        const file = document.getElementById('file-input').files[0];
+        if (!text && !file) return alert("စာ သို့မဟုတ် ပုံ ထည့်ပါ");
+
+        showLoading(true);
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => sendPostRequest(currentTopic, text, e.target.result);
+            reader.readAsDataURL(file);
+        } else {
+            sendPostRequest(currentTopic, text, "");
+        }
+    }
+
+    function sendPostRequest(category, text, imgData) {
+        fetch(scriptURL, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({ category: category, text: text, img: imgData })
+        }).then(() => {
+            document.getElementById('text-input').value = "";
+            document.getElementById('file-input').value = "";
+            // သိမ်းပြီးရင် data ပြန်ယူမယ်
+            setTimeout(init, 2000); 
+        });
+    }
+
+    function renderSteps() {
+        const container = document.getElementById('display-area');
+        container.innerHTML = "";
+        const filtered = allData.filter(item => item.category === currentTopic);
+        
+        filtered.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'step-item';
+            div.innerHTML = `<span class="step-num">အဆင့် (${index + 1})</span><span class="step-text">${item.text}</span>${item.img ? `< img src="${item.img}" class="step-img">` : ""}`;
+            container.appendChild(div);
+        });
+    }
+
+    function showLoading(status) {
+        document.getElementById('loading-overlay').style.display = status ? 'flex' : 'none';
+    }
+
+    function closeDetail() { document.getElementById('detail-view').style.display = 'none'; }
+
+    // Start
+    init();
+</script>
+
+</body>
+</html>
